@@ -7,8 +7,11 @@
 #include <cstdlib>
 #include <ctime>
 #include <cstring>
+#include <string>
+#include <cctype>
 #include "./head/game.h"
 #include "./head/audio.h"
+#include "./head/highscore.h"
 using namespace std;
 
 // Color Mapping untuk tile 2048
@@ -42,16 +45,128 @@ int Game::getMaxTile() {
     return max_val;
 }
 
+// Load High Score terbaik dari database papan peringkat
+void Game::loadScores() {
+    best_score = getTopScore();
+}
+
+// Dialog Input Username saat Permainan Berakhir / Game Over
+string Game::promptUsername() {
+    int max_y, max_x;
+    getmaxyx(stdscr, max_y, max_x);
+
+    int box_w = 48;
+    int box_h = 13;
+    int start_y = (max_y > box_h) ? (max_y - box_h) / 2 : 2;
+    int start_x = (max_x > box_w) ? (max_x - box_w) / 2 : 2;
+
+    string username = "";
+    int max_len = 16;
+    curs_set(1); // Tampilkan kursor pengetikan
+
+    while (true) {
+        // Bersihkan area dalam dialog box
+        for (int i = 0; i < box_h; i++) {
+            for (int j = 0; j < box_w; j++) {
+                mvaddch(start_y + i, start_x + j, ' ');
+            }
+        }
+
+        // Bingkai dialog box (Cyan Bold)
+        attron(COLOR_PAIR(1) | A_BOLD);
+        mvaddch(start_y, start_x, '+');
+        for (int j = 1; j < box_w - 1; j++) mvaddch(start_y, start_x + j, '=');
+        mvaddch(start_y, start_x + box_w - 1, '+');
+
+        for (int i = 1; i < box_h - 1; i++) {
+            mvaddch(start_y + i, start_x, '|');
+            mvaddch(start_y + i, start_x + box_w - 1, '|');
+        }
+
+        mvaddch(start_y + box_h - 1, start_x, '+');
+        for (int j = 1; j < box_w - 1; j++) mvaddch(start_y + box_h - 1, start_x + j, '=');
+        mvaddch(start_y + box_h - 1, start_x + box_w - 1, '+');
+        attroff(COLOR_PAIR(1) | A_BOLD);
+
+        // Header Dialog (Merah Membara)
+        attron(COLOR_PAIR(6) | A_BOLD);
+        const char* title = "GAME OVER";
+        int t_offset = (box_w - 2 - (int)strlen(title)) / 2;
+        mvprintw(start_y + 1, start_x + 1 + t_offset, "%s", title);
+        attroff(COLOR_PAIR(6) | A_BOLD);
+
+        // Garis pemisah
+        attron(COLOR_PAIR(1));
+        mvaddch(start_y + 2, start_x, '+');
+        for (int j = 1; j < box_w - 1; j++) mvaddch(start_y + 2, start_x + j, '-');
+        mvaddch(start_y + 2, start_x + box_w - 1, '+');
+        attroff(COLOR_PAIR(1));
+
+        // Statistik Akhir Permainan
+        attron(COLOR_PAIR(4));
+        mvprintw(start_y + 3, start_x + 4, "Skor Akhir       : %d Poin", score);
+        mvprintw(start_y + 4, start_x + 4, "Angka Tertinggi  : %d", getMaxTile());
+        mvprintw(start_y + 5, start_x + 4, "Jumlah Langkah   : %d Langkah", move_count);
+        attroff(COLOR_PAIR(4));
+
+        // Prompt Input Nama (Kuning Emas)
+        attron(COLOR_PAIR(2) | A_BOLD);
+        mvprintw(start_y + 7, start_x + 4, "Masukkan Nama Pemain:");
+        attroff(COLOR_PAIR(2) | A_BOLD);
+
+        // Kotak Isian Input
+        attron(COLOR_PAIR(4));
+        mvprintw(start_y + 8, start_x + 4, ">> [");
+        mvprintw(start_y + 8, start_x + 9 + max_len, "]");
+        attroff(COLOR_PAIR(4));
+
+        attron(COLOR_PAIR(2) | A_BOLD);
+        mvprintw(start_y + 8, start_x + 9, "%-*s", max_len, username.c_str());
+        attroff(COLOR_PAIR(2) | A_BOLD);
+
+        // Petunjuk Tombol
+        attron(A_DIM);
+        mvprintw(start_y + 10, start_x + 4, "[ENTER] Simpan Rekor   [ESC] Lewati");
+        attroff(A_DIM);
+
+        // Posisikan kursor tepat di belakang teks yang sedang diketik
+        wmove(stdscr, start_y + 8, start_x + 9 + (int)username.length());
+        refresh();
+
+        int ch = getch();
+        if (ch == 27) { // ESC: Lewati tanpa menyimpan nama
+            curs_set(0);
+            return "";
+        }
+        else if (ch == '\n' || ch == '\r' || ch == 10 || ch == 13 || ch == KEY_ENTER) {
+            curs_set(0);
+            if (username.empty()) username = "Alkemis";
+            return username;
+        }
+        else if (ch == KEY_BACKSPACE || ch == 8 || ch == 127 || ch == '\b') {
+            if (!username.empty()) {
+                username.pop_back();
+            }
+        }
+        else if (username.length() < (size_t)max_len) {
+            if (isprint(ch) && ch != '|' && ch != '\t') {
+                username.push_back((char)ch);
+            }
+        }
+    }
+}
+
 // ============ LOGIKA BOARD 4x4 ============
 
 void Game::initBoard() {
     memset(board, 0, sizeof(board));
     score = 0;
-    best_score = 0; // Masih rekor per-sesi, belum nyambung ke file highscore
     move_count = 0;
     game_over = false;
     game_won = false;
     keep_playing = false;
+
+    loadScores();
 }
 
 int Game::countEmpty() {
@@ -364,7 +479,7 @@ void Game::drawGameOver(int start_y, int start_x, int cell_w, int cell_h) {
     mvprintw(cy,     cx, "+------------------------------+");
     mvprintw(cy + 1, cx, "|    TUNGKU MELEDAK BUNTU!     |");
     mvprintw(cy + 2, cx, "| Semua cawan penuh tersumbat! |");
-    mvprintw(cy + 3, cx, "|  Tekan sembarang tombol...   |");
+    mvprintw(cy + 3, cx, "|  Mencatat rekor permainan... |");
     mvprintw(cy + 4, cx, "+------------------------------+");
     attroff(COLOR_PAIR(6) | A_BOLD);
 }
@@ -444,14 +559,24 @@ void Game::game() {
                     keep_playing = true;
                     game_won = false;
                     continue;
-                case 'r': case 'R':
+                case 'r': case 'R': {
+                    string name = promptUsername();
+                    if (!name.empty()) {
+                        addHighScoreEntry(name, score, getMaxTile(), move_count);
+                    }
                     initBoard();
                     addRandomTile();
                     addRandomTile();
                     continue;
-                case 'q': case 'Q':
+                }
+                case 'q': case 'Q': {
+                    string name = promptUsername();
+                    if (!name.empty()) {
+                        addHighScoreEntry(name, score, getMaxTile(), move_count);
+                    }
                     running = false;
                     continue;
+                }
                 default:
                     continue;
             }
@@ -480,12 +605,14 @@ void Game::game() {
 
         processMove(moved);
 
-        // Kalau langkah ini bikin buntu: pajang papan buntu sejenak, lalu balik menu
+        // Kalau langkah ini bikin buntu: catat rekor, lalu balik menu
         if (game_over) {
             render();
             napms(500);
-            flushinp();
-            getch();
+            string name = promptUsername();
+            if (!name.empty()) {
+                addHighScoreEntry(name, score, getMaxTile(), move_count);
+            }
             running = false;
         }
     }

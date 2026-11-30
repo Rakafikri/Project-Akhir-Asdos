@@ -1,6 +1,8 @@
 #ifndef GAME_H
 #define GAME_H
 
+#include <string>
+
 class Game {
 public:
     static const int SIZE = 4; // Grid 4x4
@@ -22,13 +24,17 @@ private:
     bool canMove();
     bool checkWin();
 
-    // Gerakan
+    // Gerakan (slide per baris, arah lain pakai pembalikan baris/kolom)
     bool slideRowLeft(int row[SIZE]);
     bool moveLeft();
     bool moveRight();
     bool moveUp();
     bool moveDown();
     void processMove(bool moved);
+
+    // High Score IO & Username Prompt
+    void loadScores();
+    std::string promptUsername();
 
     // Rendering
     int  getColorPair(int value);
