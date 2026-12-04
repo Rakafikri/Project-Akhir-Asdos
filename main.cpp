@@ -61,12 +61,19 @@ int main() {
                 flushinp();
                 break;
             }
+            case 3: { // HIGH SCORE (Lihat Catatan Rekor)
+                clear();
+                refresh();
+                flushinp();
+                menu.tampilkanHighScoreLengkap();
+                break;
+            }
             case 4: { // QUIT
                 running = false;
                 break;
             }
             default: {
-                // CONTINUE / HIGH SCORE masih placeholder
+                // CONTINUE masih placeholder
                 clear();
                 attron(COLOR_PAIR(2) | A_BOLD);
                 mvprintw(12, 8, "Fitur ini masih dalam pengerjaan, sabar ya...");

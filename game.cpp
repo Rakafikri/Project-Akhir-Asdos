@@ -10,6 +10,7 @@
 #include <string>
 #include <cctype>
 #include "./head/game.h"
+#include "./head/menu.h"
 #include "./head/audio.h"
 #include "./head/highscore.h"
 using namespace std;
@@ -479,7 +480,7 @@ void Game::drawGameOver(int start_y, int start_x, int cell_w, int cell_h) {
     mvprintw(cy,     cx, "+------------------------------+");
     mvprintw(cy + 1, cx, "|    TUNGKU MELEDAK BUNTU!     |");
     mvprintw(cy + 2, cx, "| Semua cawan penuh tersumbat! |");
-    mvprintw(cy + 3, cx, "|  Mencatat rekor permainan... |");
+    mvprintw(cy + 3, cx, "|   Menyiapkan Papan Rekor...  |");
     mvprintw(cy + 4, cx, "+------------------------------+");
     attroff(COLOR_PAIR(6) | A_BOLD);
 }
@@ -495,7 +496,7 @@ void Game::drawWin(int start_y, int start_x, int cell_w, int cell_h) {
     mvprintw(cy,     cx, "+------------------------------+");
     mvprintw(cy + 1, cx, "|     MAGNUM OPUS 2048!        |");
     mvprintw(cy + 2, cx, "| Batu Bertuah Berhasil Dibuat!|");
-    mvprintw(cy + 3, cx, "| [C] Lanjut [R] Baru [Q] Menu |");
+    mvprintw(cy + 3, cx, "| [C] Lanjut [R] Baru [Q] Rekor|");
     mvprintw(cy + 4, cx, "+------------------------------+");
     attroff(COLOR_PAIR(2) | A_BOLD);
 }
@@ -574,6 +575,9 @@ void Game::game() {
                     if (!name.empty()) {
                         addHighScoreEntry(name, score, getMaxTile(), move_count);
                     }
+                    stopAudio();
+                    MENU menu;
+                    menu.tampilkanHighScoreLengkap();
                     running = false;
                     continue;
                 }
@@ -605,7 +609,7 @@ void Game::game() {
 
         processMove(moved);
 
-        // Kalau langkah ini bikin buntu: catat rekor, lalu balik menu
+        // Jika langkah menyebabkan Game Over: catat rekor, lalu buka papan peringkat
         if (game_over) {
             render();
             napms(500);
@@ -613,7 +617,11 @@ void Game::game() {
             if (!name.empty()) {
                 addHighScoreEntry(name, score, getMaxTile(), move_count);
             }
+            stopAudio();
+            MENU menu;
+            menu.tampilkanHighScoreLengkap();
             running = false;
+            break;
         }
     }
 

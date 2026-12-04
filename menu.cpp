@@ -1,8 +1,11 @@
 #include <ncurses/curses.h>
-#include <cstring>
+#include <fstream>
 #include <string>
+#include <vector>
+#include <cstring>
 #include "./head/menu.h"
 #include "./head/audio.h"
+#include "./head/highscore.h"
 using namespace std;
 
 void MENU::initGame() {
@@ -36,6 +39,11 @@ void MENU::initGame() {
     init_pair(22, COLOR_WHITE, COLOR_GREEN);   // >2048: Hijau Terang
 }
 
+// Layar Bersih (Bintang di bagian kiri telah dihapus)
+void MENU::tampilanBintang() {
+    // Layar bersih tanpa bintang di bagian kiri sesuai permintaan
+}
+
 // Judul Game 2048 (ditaruh di tengah layar)
 void MENU::tampilanJudul() {
     int max_x = getmaxx(stdscr);
@@ -43,15 +51,15 @@ void MENU::tampilanJudul() {
     int awalX = 4;
 
     attron(COLOR_PAIR(1) | A_BOLD);
-    mvprintw(awalX,     cx, "    ____    ___   _  _    ___  ");
-    mvprintw(awalX + 1, cx, "   |___ \\  / _ \\ | || |  ( _ ) ");
-    mvprintw(awalX + 2, cx, "     __) || | | || || |_ / _ \\ ");
-    mvprintw(awalX + 3, cx, "    / __/ | |_| ||__   _| (_) |");
-    mvprintw(awalX + 4, cx, "   |_____| \\___/    |_|  \\___/ ");
+    mvprintw(awalX,     cx, "    __    _   _  _    _  ");
+    mvprintw(awalX + 1, cx, "   |_ \\  / _ \\ | || |  ( _ ) ");
+    mvprintw(awalX + 2, cx, "     _) || | | || || | / _ \\ ");
+    mvprintw(awalX + 3, cx, "    / _/ | || ||_   _| () |");
+    mvprintw(awalX + 4, cx, "   |__| \\_/    ||  \\_/ ");
     attroff(COLOR_PAIR(1) | A_BOLD);
 
     attron(COLOR_PAIR(2) | A_BOLD);
-    const char* sub = "~*~ THE ALCHEMY 4x4 ~*~";
+    const char* sub = "* THE ALCHEMY 4x4 *";
     int sub_len = (int)strlen(sub);
     mvprintw(awalX + 6, (max_x > sub_len) ? (max_x - sub_len) / 2 : 5, "%s", sub);
     attroff(COLOR_PAIR(2) | A_BOLD);
@@ -116,10 +124,171 @@ void MENU::tampilanMenu(int pilihan) {
     attroff(A_DIM);
 }
 
+// High Score Header (Dikosongkan agar bagian atas judul menu bersih)
+void MENU::tampilkanHighScore() {
+    // Dikosongkan sesuai permintaan agar tidak ada teks rekor mengambang di atas judul
+}
+
+// Halaman Lengkap High Score (Papan Peringkat Rekor & Daftar Nama Pemain)
+void MENU::tampilkanHighScoreLengkap() {
+    clear();
+    vector<ScoreEntry> entries = loadHighScores();
+
+    int max_y, max_x;
+    getmaxyx(stdscr, max_y, max_x);
+
+    int box_w = 76;
+    int cx = (max_x > box_w) ? (max_x - box_w) / 2 : 2;
+    int cy = (max_y > 22) ? (max_y - 22) / 2 : 1;
+
+    // Header Leaderboard
+    attron(COLOR_PAIR(1) | A_BOLD);
+    mvprintw(cy,     cx, "+==========================================================================+");
+    mvprintw(cy + 1, cx, "|                                LEADERBOARD                               |");
+    mvprintw(cy + 2, cx, "|                  THE ALCHEMY GRID       TRANSMUTASI 2048                 |");
+    mvprintw(cy + 3, cx, "+==========================================================================+");
+    attroff(COLOR_PAIR(1) | A_BOLD);
+
+    // Header Kolom Tabel
+    attron(COLOR_PAIR(2) | A_BOLD);
+    mvprintw(cy + 4, cx, "| RANK |   NAMA PEMAIN    |   SKOR   | ANGKA MAX  | LANGKAH |   TANGGAL    |");
+    attroff(COLOR_PAIR(2) | A_BOLD);
+
+    attron(COLOR_PAIR(1));
+    mvprintw(cy + 5, cx, "+------+------------------+----------+------------+---------+--------------+");
+    attroff(COLOR_PAIR(1));
+
+    int row_y = cy + 6;
+    if (entries.empty()) {
+        attron(COLOR_PAIR(4) | A_DIM);
+        mvprintw(row_y,     cx, "|                                                                          |");
+        mvprintw(row_y + 1, cx, "|          [ BELUM ADA REKOR TERCATAT, AYO JADI PEMAIN PERTAMA! ]          |");
+        mvprintw(row_y + 2, cx, "|                                                                          |");
+        attroff(COLOR_PAIR(4) | A_DIM);
+        row_y += 3;
+    } else {
+        // Tampilkan hingga maksimal 10 entri
+        int max_show = (max_y < 25) ? 7 : 10;
+        for (size_t i = 0; i < entries.size() && (int)i < max_show; i++) {
+            char rankStr[8];
+            snprintf(rankStr, sizeof(rankStr), "#%d", (int)(i + 1));
+
+            // Highlight khusus Top 3 (Emas, Perak, Perunggu)
+            int color = 4;
+            int attr = A_NORMAL;
+            if (i == 0) {
+                color = 2; // Kuning Emas
+                attr = A_BOLD;
+            } else if (i == 1) {
+                color = 1; // Cyan Perak
+                attr = A_BOLD;
+            } else if (i == 2) {
+                color = 5; // Hijau Perunggu
+                attr = A_BOLD;
+            }
+
+            // Helper lambda untuk membuat teks/angka berada tepat di tengah (center alignment)
+            auto centerText = [](const string& text, int width) {
+                int len = (int)text.length();
+                if (len >= width) return text.substr(0, width);
+                int left = (width - len) / 2;
+                int right = width - len - left;
+                return string(left, ' ') + text + string(right, ' ');
+            };
+
+            attron(COLOR_PAIR(1));
+            mvprintw(row_y, cx, "|");
+            attroff(COLOR_PAIR(1));
+
+            // Kolom RANK (Tengah)
+            attron(COLOR_PAIR(color) | attr);
+            mvprintw(row_y, cx + 1, "%s", centerText(rankStr, 6).c_str());
+            attroff(COLOR_PAIR(color) | attr);
+
+            attron(COLOR_PAIR(1));
+            mvprintw(row_y, cx + 7, "|");
+            attroff(COLOR_PAIR(1));
+
+            // Kolom NAMA PEMAIN
+            attron(COLOR_PAIR(color) | attr);
+            mvprintw(row_y, cx + 8, " %-16s ", entries[i].name.substr(0, 16).c_str());
+            attroff(COLOR_PAIR(color) | attr);
+
+            attron(COLOR_PAIR(1));
+            mvprintw(row_y, cx + 26, "|");
+            attroff(COLOR_PAIR(1));
+
+            // Kolom SKOR (Tengah)
+            attron(COLOR_PAIR(color) | attr);
+            mvprintw(row_y, cx + 27, "%s", centerText(to_string(entries[i].score), 10).c_str());
+            attroff(COLOR_PAIR(color) | attr);
+
+            attron(COLOR_PAIR(1));
+            mvprintw(row_y, cx + 37, "|");
+            attroff(COLOR_PAIR(1));
+
+            // Kolom ANGKA MAX (Tengah)
+            attron(COLOR_PAIR(color) | attr);
+            mvprintw(row_y, cx + 38, "%s", centerText(to_string(entries[i].maxTile), 12).c_str());
+            attroff(COLOR_PAIR(color) | attr);
+
+            attron(COLOR_PAIR(1));
+            mvprintw(row_y, cx + 50, "|");
+            attroff(COLOR_PAIR(1));
+
+            // Kolom LANGKAH (Tengah)
+            attron(COLOR_PAIR(color) | attr);
+            mvprintw(row_y, cx + 51, "%s", centerText(to_string(entries[i].moves), 9).c_str());
+            attroff(COLOR_PAIR(color) | attr);
+
+            attron(COLOR_PAIR(1));
+            mvprintw(row_y, cx + 60, "|");
+            attroff(COLOR_PAIR(1));
+
+            // Kolom TANGGAL (Tengah)
+            attron(COLOR_PAIR(color) | attr);
+            mvprintw(row_y, cx + 61, "%s", centerText(entries[i].date.substr(0, 10), 14).c_str());
+            attroff(COLOR_PAIR(color) | attr);
+
+            attron(COLOR_PAIR(1));
+            mvprintw(row_y, cx + 75, "|");
+            attroff(COLOR_PAIR(1));
+
+            row_y++;
+        }
+    }
+
+    // Border bawah tabel
+    attron(COLOR_PAIR(1));
+    mvprintw(row_y, cx, "+------+------------------+----------+------------+---------+--------------+");
+    row_y++;
+    attroff(COLOR_PAIR(1));
+
+    // Keterangan status dan navigasi kembali
+    attron(COLOR_PAIR(4));
+    mvprintw(row_y, cx, "| Total Rekor Tersimpan: %-3d Pemain                                        |", (int)entries.size());
+    row_y++;
+    attroff(COLOR_PAIR(4));
+
+    attron(COLOR_PAIR(1) | A_BOLD);
+    mvprintw(row_y, cx, "+==========================================================================+");
+    row_y++;
+    attroff(COLOR_PAIR(1) | A_BOLD);
+
+    attron(A_DIM);
+    mvprintw(row_y + 1, cx + 14, "Tekan sembarang tombol untuk kembali ke menu...");
+    attroff(A_DIM);
+
+    refresh();
+    nodelay(stdscr, FALSE);
+    getch();
+    flushinp();
+}
+
 // Loop Utama Menu
 int MENU::menu() {
     nodelay(stdscr, FALSE);
-    // Putar musik lobby
+    // Putar musik lobby (Collectathon Theme)
     playAudio("Musik/lobby.wav");
 
     int pilihan = 0;
@@ -127,6 +296,7 @@ int MENU::menu() {
 
     while (true) {
         clear();
+        tampilanBintang();
         tampilanJudul();
         tampilanMenu(pilihan);
         refresh();
