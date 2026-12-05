@@ -6,12 +6,14 @@
 class Game {
 public:
     static const int SIZE = 4; // Grid 4x4
-    void game();
+    void game(bool resume = false);
+    static bool hasSavedGame();
 
 private:
     int board[SIZE][SIZE];
     int score;
     int best_score;
+    int last_score;
     int move_count;
     bool game_over;
     bool game_won;
@@ -23,14 +25,17 @@ private:
     int  getMaxTile();
     bool canMove();
     bool checkWin();
-
-    // Gerakan (slide per baris, arah lain pakai pembalikan baris/kolom)
     bool slideRowLeft(int row[SIZE]);
     bool moveLeft();
     bool moveRight();
     bool moveUp();
     bool moveDown();
     void processMove(bool moved);
+
+    // Save & Load Fitur Lanjutkan Permainan
+    void saveGameState();
+    bool loadSavedGame();
+    void clearSavedGame();
 
     // High Score IO & Username Prompt
     void loadScores();

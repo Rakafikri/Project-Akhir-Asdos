@@ -4,6 +4,7 @@
 #include <vector>
 #include <cstring>
 #include "./head/menu.h"
+#include "./head/game.h"
 #include "./head/audio.h"
 #include "./head/highscore.h"
 using namespace std;
@@ -23,7 +24,7 @@ void MENU::initGame() {
     init_pair(5, COLOR_GREEN, COLOR_BLACK);
     init_pair(6, COLOR_RED, COLOR_BLACK);
 
-    // Color pairs untuk tile 2048 (pakai 8 warna standar biar aman di semua terminal)
+    // Color pairs untuk tile 2048 (Kaya warna & kontras tinggi)
     init_pair(10, COLOR_WHITE, COLOR_BLACK);   // Kosong
     init_pair(11, COLOR_BLACK, COLOR_WHITE);   // 2: Putih
     init_pair(12, COLOR_BLACK, COLOR_CYAN);    // 4: Cyan
@@ -35,8 +36,8 @@ void MENU::initGame() {
     init_pair(18, COLOR_BLACK, COLOR_WHITE);   // 256: Putih Tebal
     init_pair(19, COLOR_YELLOW, COLOR_MAGENTA);// 512: Magenta teks Emas
     init_pair(20, COLOR_YELLOW, COLOR_BLUE);   // 1024: Biru teks Emas
-    init_pair(21, COLOR_YELLOW, COLOR_RED);    // 2048: Merah Membara teks Emas
-    init_pair(22, COLOR_WHITE, COLOR_GREEN);   // >2048: Hijau Terang
+    init_pair(21, COLOR_YELLOW, COLOR_RED);    // 2048: Merah Membara teks Emas (FUSION CORE)
+    init_pair(22, COLOR_WHITE, COLOR_GREEN);   // >2048: Hijau Terang Kosmik
 }
 
 // Layar Bersih (Bintang di bagian kiri telah dihapus)
@@ -44,22 +45,22 @@ void MENU::tampilanBintang() {
     // Layar bersih tanpa bintang di bagian kiri sesuai permintaan
 }
 
-// Judul Game 2048 (ditaruh di tengah layar)
+// Judul Game 2048 (Desain Estetik, Rapi, dan Berada Tepat di Tengah)
 void MENU::tampilanJudul() {
     int max_x = getmaxx(stdscr);
     int cx = (max_x > 32) ? (max_x - 32) / 2 : 5;
     int awalX = 4;
 
     attron(COLOR_PAIR(1) | A_BOLD);
-    mvprintw(awalX,     cx, "    __    _   _  _    _  ");
-    mvprintw(awalX + 1, cx, "   |_ \\  / _ \\ | || |  ( _ ) ");
-    mvprintw(awalX + 2, cx, "     _) || | | || || | / _ \\ ");
-    mvprintw(awalX + 3, cx, "    / _/ | || ||_   _| () |");
-    mvprintw(awalX + 4, cx, "   |__| \\_/    ||  \\_/ ");
+    mvprintw(awalX,     cx, "    ____    ___   _  _    ___  ");
+    mvprintw(awalX + 1, cx, "   |___ \\  / _ \\ | || |  ( _ ) ");
+    mvprintw(awalX + 2, cx, "     __) || | | || || |_ / _ \\ ");
+    mvprintw(awalX + 3, cx, "    / __/ | |_| ||__   _| (_) |");
+    mvprintw(awalX + 4, cx, "   |_____| \\___/    |_|  \\___/ ");
     attroff(COLOR_PAIR(1) | A_BOLD);
 
     attron(COLOR_PAIR(2) | A_BOLD);
-    const char* sub = "* THE ALCHEMY 4x4 *";
+    const char* sub = "~*~ THE ALCHEMY 4x4 ~*~";
     int sub_len = (int)strlen(sub);
     mvprintw(awalX + 6, (max_x > sub_len) ? (max_x - sub_len) / 2 : 5, "%s", sub);
     attroff(COLOR_PAIR(2) | A_BOLD);
@@ -91,9 +92,13 @@ void MENU::tampilanMenu(int pilihan) {
     mvaddch(baris_kananBawah, kolom_kiriAtas, ACS_LLCORNER);
     attroff(COLOR_PAIR(1));
 
+    // Status sesi tersimpan
+    bool ada_save = Game::hasSavedGame();
+    string labelContinue = ada_save ? "CONTINUE (LANJUTKAN)" : "CONTINUE (TIDAK ADA)";
+
     const char* menuOpsi[5];
     menuOpsi[0] = "PLAY";
-    menuOpsi[1] = "CONTINUE";
+    menuOpsi[1] = labelContinue.c_str();
     menuOpsi[2] = "STORY";
     menuOpsi[3] = "HIGH SCORE";
     menuOpsi[4] = "QUIT";

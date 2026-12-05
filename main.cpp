@@ -32,7 +32,7 @@ int main() {
         int pilihan = menu.menu();
 
         switch (pilihan) {
-            case 0: { // PLAY
+            case 0: {
                 clear();
                 refresh();
                 flushinp();
@@ -46,10 +46,18 @@ int main() {
                     flushinp();
                 }
                 Game start_game;
-                start_game.game();
+                start_game.game(false); // Mulai sesi baru
                 break;
             }
-            case 2: { // STORY
+            case 1: { // Lanjutkan permainan
+                clear();
+                refresh();
+                flushinp();
+                Game start_game;
+                start_game.game(true);  // true = Muat sesi tersimpan
+                break;
+            }
+            case 2: { // Story
                 clear();
                 refresh();
                 flushinp();
@@ -68,19 +76,8 @@ int main() {
                 menu.tampilkanHighScoreLengkap();
                 break;
             }
-            case 4: { // QUIT
+            case 4: { // QUIT (Keluar)
                 running = false;
-                break;
-            }
-            default: {
-                // CONTINUE masih placeholder
-                clear();
-                attron(COLOR_PAIR(2) | A_BOLD);
-                mvprintw(12, 8, "Fitur ini masih dalam pengerjaan, sabar ya...");
-                attroff(COLOR_PAIR(2) | A_BOLD);
-                refresh();
-                napms(900);
-                flushinp();
                 break;
             }
         }

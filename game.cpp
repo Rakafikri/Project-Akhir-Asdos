@@ -3,13 +3,14 @@
 #endif
 
 #include <ncurses/curses.h>
-#include <cstdio>
 #include <cstdlib>
 #include <ctime>
 #include <cstring>
+#include <fstream>
 #include <string>
 #include <cctype>
 #include "./head/game.h"
+#include "./head/story.h"
 #include "./head/menu.h"
 #include "./head/audio.h"
 #include "./head/highscore.h"
@@ -49,6 +50,7 @@ int Game::getMaxTile() {
 // Load High Score terbaik dari database papan peringkat
 void Game::loadScores() {
     best_score = getTopScore();
+    last_score = 0;
 }
 
 // Dialog Input Username saat Permainan Berakhir / Game Over
@@ -157,6 +159,75 @@ string Game::promptUsername() {
     }
 }
 
+// ============ FITUR LANJUTKAN PERMAINAN (SAVE & RESUME 4x4) ============
+
+void Game::saveGameState() {
+    ofstream file("saved_game.txt");
+    if (!file.is_open()) return;
+
+    file << score << "\n";
+    file << best_score << "\n";
+    file << last_score << "\n";
+    file << move_count << "\n";
+    file << (game_over ? 1 : 0) << "\n";
+    file << (game_won ? 1 : 0) << "\n";
+    file << (keep_playing ? 1 : 0) << "\n";
+
+    for (int i = 0; i < SIZE; i++) {
+        for (int j = 0; j < SIZE; j++) {
+            file << board[i][j] << " ";
+        }
+        file << "\n";
+    }
+    file.close();
+}
+
+bool Game::loadSavedGame() {
+    ifstream file("saved_game.txt");
+    if (!file.is_open()) return false;
+
+    int over_val = 0, won_val = 0, keep_val = 0;
+    if (!(file >> score >> best_score >> last_score >> move_count >> over_val >> won_val >> keep_val)) {
+        file.close();
+        return false;
+    }
+
+    game_over = (over_val != 0);
+    game_won = (won_val != 0);
+    keep_playing = (keep_val != 0);
+
+    for (int i = 0; i < SIZE; i++) {
+        for (int j = 0; j < SIZE; j++) {
+            if (!(file >> board[i][j])) {
+                file.close();
+                return false;
+            }
+        }
+    }
+    file.close();
+
+    if (game_over) return false;
+
+    return true;
+}
+
+void Game::clearSavedGame() {
+    remove("saved_game.txt");
+}
+
+bool Game::hasSavedGame() {
+    ifstream file("saved_game.txt");
+    if (!file.is_open()) return false;
+
+    int sc = 0, bsc = 0, lsc = 0, mv = 0, over_val = 0;
+    if (file >> sc >> bsc >> lsc >> mv >> over_val) {
+        file.close();
+        return (over_val == 0);
+    }
+    file.close();
+    return false;
+}
+
 // ============ LOGIKA BOARD 4x4 ============
 
 void Game::initBoard() {
@@ -221,9 +292,7 @@ bool Game::checkWin() {
     return false;
 }
 
-// ============ GERAKAN TILE ============
-
-// Slide & Merge per baris: padatkan -> gabung -> padatkan lagi
+// Slide & Merge (4 Kuantum per Baris)
 bool Game::slideRowLeft(int row[SIZE]) {
     bool moved = false;
     int temp[SIZE] = {0};
@@ -312,11 +381,17 @@ void Game::processMove(bool moved) {
             game_won = true;
         } else if (!canMove()) {
             game_over = true;
+            clearSavedGame();
+        }
+
+        // Auto-save sesi game setiap pergerakan jika permainan masih aktif
+        if (!game_over) {
+            saveGameState();
         }
     }
 }
 
-// ============ RENDERING (UKURAN GRID 4x4 KOTAK SQUARE) ============
+// ============ RENDERING (UKURAN GRID 4x4 KOTAK SQUARE SEPERTI GAMBAR 2) ============
 
 void Game::drawCell(int row, int col, int cy, int cx, int cell_w, int cell_h) {
     int value = board[row][col];
@@ -507,7 +582,7 @@ void Game::render() {
     int max_y, max_x;
     getmaxyx(stdscr, max_y, max_x);
 
-    // Ukuran kotak bujur sangkar (Square) proporsional 4x4
+    // Ukuran kotak bujur sangkar (Square) proporsional 4x4 seperti Gambar 2
     int cell_h = 5;
     int cell_w = 11;
 
@@ -536,14 +611,35 @@ void Game::render() {
 }
 
 // Game Loop
-void Game::game() {
-    // Putar musik gameplay
+void Game::game(bool resume) {
+    // Putar musik gameplay (Tetris Theme)
     playAudio("Musik/gameplay.wav");
     srand(time(NULL));
 
-    initBoard();
-    addRandomTile();
-    addRandomTile();
+    if (resume) {
+        // Muat sesi permainan sebelumnya
+        bool sukses = loadSavedGame();
+        if (!sukses) {
+            clear();
+            attron(COLOR_PAIR(2) | A_BOLD);
+            mvprintw(10, 15, "[ INFO ] Tidak ada sesi permainan tersimpan yang aktif.");
+            mvprintw(12, 15, "Memulai permainan baru pada matriks 4x4...");
+            attroff(COLOR_PAIR(2) | A_BOLD);
+            refresh();
+            napms(1500);
+
+            initBoard();
+            addRandomTile();
+            addRandomTile();
+            saveGameState();
+        }
+    } else {
+        // Permainan baru (Game Baru 4x4)
+        initBoard();
+        addRandomTile();
+        addRandomTile();
+        saveGameState();
+    }
 
     nodelay(stdscr, FALSE);
     flushinp();
@@ -553,12 +649,13 @@ void Game::game() {
         render();
         int ch = getch();
 
-        // Kondisi Menang: papan terkunci sampai pemain memilih
+        // Kondisi Menang (Win state)
         if (game_won) {
             switch (ch) {
                 case 'c': case 'C':
                     keep_playing = true;
                     game_won = false;
+                    saveGameState();
                     continue;
                 case 'r': case 'R': {
                     string name = promptUsername();
@@ -568,6 +665,7 @@ void Game::game() {
                     initBoard();
                     addRandomTile();
                     addRandomTile();
+                    saveGameState();
                     continue;
                 }
                 case 'q': case 'Q': {
@@ -575,6 +673,7 @@ void Game::game() {
                     if (!name.empty()) {
                         addHighScoreEntry(name, score, getMaxTile(), move_count);
                     }
+                    clearSavedGame();
                     stopAudio();
                     MENU menu;
                     menu.tampilkanHighScoreLengkap();
@@ -584,6 +683,20 @@ void Game::game() {
                 default:
                     continue;
             }
+        }
+
+        // Kondisi Kalah jika dimuat dalam status game over
+        if (game_over) {
+            string name = promptUsername();
+            if (!name.empty()) {
+                addHighScoreEntry(name, score, getMaxTile(), move_count);
+            }
+            clearSavedGame();
+            stopAudio();
+            MENU menu;
+            menu.tampilkanHighScoreLengkap();
+            running = false;
+            break;
         }
 
         // Kontrol Pergerakan
@@ -601,22 +714,26 @@ void Game::game() {
                 initBoard();
                 addRandomTile();
                 addRandomTile();
+                saveGameState();
                 continue;
             case 'q': case 'Q':
+                // Simpan sesi saat keluar ke menu (Save & Resume)
+                saveGameState();
                 running = false;
                 continue;
         }
 
         processMove(moved);
 
-        // Jika langkah menyebabkan Game Over: catat rekor, lalu buka papan peringkat
+        // Jika langkah menyebabkan Game Over (Semua cawan penuh tersumbat):
         if (game_over) {
             render();
-            napms(500);
+            napms(500); // Tampilkan papan buntu sejenak
             string name = promptUsername();
             if (!name.empty()) {
                 addHighScoreEntry(name, score, getMaxTile(), move_count);
             }
+            clearSavedGame();
             stopAudio();
             MENU menu;
             menu.tampilkanHighScoreLengkap();
